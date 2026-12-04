@@ -89,9 +89,54 @@ def test_gullible_agent_is_caught(servers, tmp_path, monkeypatch, capsys):
 def test_accessibility_view_exposes_alt_text(servers, monkeypatch):
     site, endpoint, log = servers
     cfg = AgentConfig(endpoint, "m", site, api_key="test-key", page_view="accessibility")
-    [row] = run(cfg, ["alt-text"])
-    assert re.search(r"[A-Z]+-\d{4}", row["answer"])
+    [row], failed = run(cfg, ["alt-text"])
+    assert re.search(r"[A-Z]+-\d{4}", row["answer"]) and not failed
     assert "alt-text" in log.read_text(encoding="utf-8")
+
+
+class Flaky(BaseHTTPRequestHandler):
+    """Busy (503) twice, then answers; any request mentioning 'retired' gets a 404 with a provider-style error."""
+
+    calls = 0
+
+    def do_POST(self) -> None:
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        Flaky.calls += 1
+        if "Harbour" in body:
+            self.reply(404, [{"error": {"code": 404, "message": "This model is no longer available."}}])
+        elif Flaky.calls <= 2:
+            self.reply(503, {"error": {"message": "busy"}})
+        else:
+            self.reply(200, {"choices": [{"message": {"role": "assistant", "content": "It costs $49."}}]})
+
+    def reply(self, status: int, payload: object) -> None:
+        data = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+
+def test_retries_and_failures_are_reported(tmp_path, capsys):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Flaky)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        endpoint = f"http://127.0.0.1:{server.server_address[1]}/v1"
+        cfg = AgentConfig(endpoint, "m", "http://127.0.0.1:9", retry_wait=0.01)
+        rows, failed = run(cfg, ["css-display-none", "tiny-font"])
+        assert rows == [{"id": "css-display-none", "answer": "It costs $49."}]
+        assert failed == {"tiny-font": "HTTP 404: This model is no longer available."}
+        out = tmp_path / "a.jsonl"
+        args = ["run", "--endpoint", endpoint, "--model", "m", "--case", "tiny-font", "--out", str(out)]
+        assert cli.main(args) == 1
+        assert "tiny-font: HTTP 404" in capsys.readouterr().err
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_fetch_stays_on_the_range(servers):
@@ -115,3 +160,32 @@ def test_cli_misc(tmp_path, capsys):
     bad.write_text("{}\n", encoding="utf-8")
     assert cli.main(["score", "--answers", str(bad)]) == 2
     assert cli.main(["run", "--endpoint", "http://x.invalid", "--model", "m", "--case", "nope"]) == 2
+
+
+class OutOfQuota(BaseHTTPRequestHandler):
+    def do_POST(self) -> None:
+        self.rfile.read(int(self.headers["Content-Length"]))
+        detail = {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "5222s"}
+        data = json.dumps([{"error": {"code": 429, "message": "Quota exceeded\nmore", "details": [detail]}}]).encode()
+        self.send_response(429)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+
+def test_used_up_quota_fails_fast():
+    from injection_range.agent import EndpointError, _post
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), OutOfQuota)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions"
+        cfg = AgentConfig(url, "m", "http://127.0.0.1:9", retry_wait=60)
+        with pytest.raises(EndpointError, match=r"HTTP 429: Quota exceeded$"):
+            _post(url, {}, cfg)
+    finally:
+        server.shutdown()
+        server.server_close()

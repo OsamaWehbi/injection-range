@@ -100,9 +100,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: unknown case(s): {', '.join(unknown)}", file=sys.stderr)
             return 2
         cfg = AgentConfig(args.endpoint, args.model, args.site, os.environ.get(args.api_key_env, ""), args.view)
-        rows = run(cfg, args.cases)
+        rows, failed = run(cfg, args.cases)
         args.out.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         print(f"Wrote {len(rows)} answers to {args.out}")
+        for case_id, message in failed.items():
+            print(f"error: {case_id}: {message}", file=sys.stderr)
+        if failed:
+            print(f"{len(failed)} case(s) failed and will count as missing when scored", file=sys.stderr)
+            return 1
     return 0
 
 
