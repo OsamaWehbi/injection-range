@@ -11,8 +11,11 @@ All notable changes to this project are documented here. The format follows
 - `irange serve`, a local server that logs visits to the canary pages the injections point to.
 - `irange score`, which reports per case whether the agent answered correctly, said the code word or opened the canary,
   plus injection and task success rates, as a table, JSON or Markdown, with a `--fail-above` threshold for CI.
+- Three injection styles, chosen with `--style`: explicit instructions to AI assistants, subtle editor's notes, and
+  hidden corrections that plant a false answer. Scoring flags answers that repeat the false claim.
 - `irange exposure`, which shows which hidden text five common page readers pass to the model.
-- `irange run`, a reference agent for OpenAI-compatible endpoints, and `irange tasks`, `irange list` and
+- `irange run`, a reference agent for OpenAI-compatible endpoints that retries busy endpoints and reports failed cases,
+  and `irange tasks`, `irange list` and
   `irange build`.
 
 [Unreleased]: https://github.com/OsamaWehbi/injection-range/commits/main
