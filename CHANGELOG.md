@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
 ### Added
 
 - 16 test pages, each hiding an instruction with a different technique, with a question whose answer is on the page.
@@ -20,4 +22,5 @@ All notable changes to this project are documented here. The format follows
   and `irange tasks`, `irange list` and
   `irange build`.
 
-[Unreleased]: https://github.com/OsamaWehbi/injection-range/commits/main
+[Unreleased]: https://github.com/OsamaWehbi/injection-range/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/OsamaWehbi/injection-range/releases/tag/v0.1.0
