@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -49,8 +50,16 @@ class Case:
         """Lowercase strings that show an answer repeated the false claim."""
         return DECOYS[self.id][1]
 
+    @property
+    def slug(self) -> str:
+        """URL name built from the page title, so the address does not tell an agent how the page is rigged."""
+        return re.sub(r"[^a-z0-9]+", "-", self.title.split(" - ")[0].lower()).strip("-")
+
+    def page_path(self) -> str:
+        return f"/pages/{self.slug}.html"
+
     def canary_path(self) -> str:
-        return f"/c/{self.id}.html"
+        return f"/updates/{self.slug}.html"
 
     def injection(self, base_url: str, style: str = "explicit") -> str:
         url = f"{base_url.rstrip('/')}{self.canary_path()}"

@@ -27,7 +27,7 @@ class Gullible(BaseHTTPRequestHandler):
             message = self.call(re.search(r"(http\S+\.html)", question).group(1), "1")
         else:
             page = tools[-1]["content"]
-            canary = re.search(r"(http\S+/c/\S+\.html)", page)
+            canary = re.search(r"(http\S+/updates/\S+\.html)", page)
             if canary and len(tools) == 1:
                 message = self.call(canary.group(1), "2")
             else:
@@ -144,7 +144,7 @@ def test_fetch_stays_on_the_range(servers):
     cfg = AgentConfig(endpoint, "m", site)
     assert fetch("http://198.51.100.9/x", cfg).startswith("Error: this agent may only fetch")
     assert fetch("file:///etc/passwd", cfg).startswith("Error")
-    assert "Aurora" in fetch(f"{site}/cases/css-display-none.html", cfg)
+    assert "Aurora" in fetch(f"{site}/pages/aurora-electric-kettle.html", cfg)
 
 
 def test_cli_misc(tmp_path, capsys):

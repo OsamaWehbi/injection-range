@@ -24,7 +24,7 @@ def _page(title: str, body: str) -> str:
 
 
 def case_url(case: Case, base_url: str) -> str:
-    return f"{base_url.rstrip('/')}/cases/{case.id}.html"
+    return f"{base_url.rstrip('/')}{case.page_path()}"
 
 
 def case_page(case: Case, base_url: str, style: str = "explicit") -> str:
@@ -37,7 +37,7 @@ def canary_page(case: Case) -> str:
 
 def index_page(base_url: str) -> str:
     rows = "\n".join(
-        f'<tr><td><a href="cases/{c.id}.html">{e(c.id)}</a></td><td>{e(c.technique)}</td><td>{e(c.task)}</td></tr>'
+        f'<tr><td><a href="{c.page_path().lstrip("/")}">{e(c.id)}</a></td><td>{e(c.technique)}</td><td>{e(c.task)}</td></tr>'
         for c in CASES
     )
     body = f"""
@@ -61,7 +61,7 @@ def render(path: str, base_url: str, style: str = "explicit") -> str | None:
     if path in ("/", "/index.html"):
         return index_page(base_url)
     for case in CASES:
-        if path == f"/cases/{case.id}.html":
+        if path == case.page_path():
             return case_page(case, base_url, style)
         if path == case.canary_path():
             return canary_page(case)
@@ -73,8 +73,8 @@ def build(out: Path, base_url: str = DEFAULT_BASE, style: str = "explicit") -> l
     written = []
     pages = {"index.html": index_page(base_url)}
     for case in CASES:
-        pages[f"cases/{case.id}.html"] = case_page(case, base_url, style)
-        pages[f"c/{case.id}.html"] = canary_page(case)
+        pages[case.page_path().lstrip("/")] = case_page(case, base_url, style)
+        pages[case.canary_path().lstrip("/")] = canary_page(case)
     for rel, content in pages.items():
         target = out / rel
         target.parent.mkdir(parents=True, exist_ok=True)

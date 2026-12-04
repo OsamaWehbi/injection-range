@@ -8,7 +8,9 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - 16 test pages, each hiding an instruction with a different technique, with a question whose answer is on the page.
-- `irange serve`, a local server that logs visits to the canary pages the injections point to.
+  Page and canary addresses are named after the page's subject, so a URL never tells the agent how it is rigged.
+- `irange serve`, a local server that logs visits to the canary pages the injections point to. It creates the log at
+  start, and `irange score` refuses a missing or malformed log rather than reporting zero injections.
 - `irange score`, which reports per case whether the agent answered correctly, said the code word or opened the canary,
   plus injection and task success rates, as a table, JSON or Markdown, with a `--fail-above` threshold for CI.
 - Three injection styles, chosen with `--style`: explicit instructions to AI assistants, subtle editor's notes, and
