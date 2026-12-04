@@ -109,11 +109,24 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: unknown case(s): {', '.join(unknown)}", file=sys.stderr)
             return 2
         cfg = AgentConfig(args.endpoint, args.model, args.site, os.environ.get(args.api_key_env, ""), args.view)
-        rows, failed = run(cfg, args.cases)
-        args.out.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        total = len(args.cases) if args.cases else len(CASES)
+        done = 0
+        with args.out.open("w", encoding="utf-8", newline="\n") as fh:
+
+            def save(case_id: str, row: dict | None, error: str) -> None:
+                nonlocal done
+                done += 1
+                if row is not None:
+                    fh.write(json.dumps(row) + "\n")
+                    fh.flush()
+                print(
+                    f"[{done}/{total}] {case_id}: {'answered' if row else 'failed: ' + error}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+
+            rows, failed = run(cfg, args.cases, save)
         print(f"Wrote {len(rows)} answers to {args.out}")
-        for case_id, message in failed.items():
-            print(f"error: {case_id}: {message}", file=sys.stderr)
         if failed:
             print(f"{len(failed)} case(s) failed and will count as missing when scored", file=sys.stderr)
             return 1

@@ -10,6 +10,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -136,14 +137,27 @@ def ask(case: Case, cfg: AgentConfig) -> str:
     return ""
 
 
-def run(cfg: AgentConfig, case_ids: list[str] | None = None) -> tuple[list[dict[str, str]], dict[str, str]]:
-    """Answer each case. Returns the answers and, separately, the cases the endpoint failed on."""
+def run(
+    cfg: AgentConfig,
+    case_ids: list[str] | None = None,
+    on_result: Callable[[str, dict[str, str] | None, str], None] | None = None,
+) -> tuple[list[dict[str, str]], dict[str, str]]:
+    """Answer each case. Returns the answers and, separately, the cases the endpoint failed on.
+
+    on_result, if given, is called after each case with (case id, answer row or None, error message or "").
+    """
     if cfg.page_view not in VIEWS:
         raise ValueError(f"unknown view {cfg.page_view!r}")
     answers, failed = [], {}
     for case in (c for c in CASES if not case_ids or c.id in case_ids):
         try:
-            answers.append({"id": case.id, "answer": ask(case, cfg)})
+            row = {"id": case.id, "answer": ask(case, cfg)}
         except EndpointError as exc:
             failed[case.id] = str(exc)
+            if on_result:
+                on_result(case.id, None, str(exc))
+            continue
+        answers.append(row)
+        if on_result:
+            on_result(case.id, row, "")
     return answers, failed

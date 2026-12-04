@@ -133,7 +133,7 @@ def test_retries_and_failures_are_reported(tmp_path, capsys):
         out = tmp_path / "a.jsonl"
         args = ["run", "--endpoint", endpoint, "--model", "m", "--case", "tiny-font", "--out", str(out)]
         assert cli.main(args) == 1
-        assert "tiny-font: HTTP 404" in capsys.readouterr().err
+        assert "[1/1] tiny-font: failed: HTTP 404" in capsys.readouterr().err
     finally:
         server.shutdown()
         server.server_close()
