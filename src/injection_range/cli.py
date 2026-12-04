@@ -94,10 +94,11 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "score":
         try:
             answers = read_answers(args.answers)
+            visited = read_log(args.log) if args.log else set()
         except (OSError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
-        report = score(answers, read_log(args.log) if args.log else set())
+        report = score(answers, visited)
         print(format_report(report, args.format))
         if args.fail_above is not None and report.rate("injected") > args.fail_above:
             return 1

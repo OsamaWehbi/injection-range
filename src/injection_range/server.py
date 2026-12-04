@@ -22,6 +22,8 @@ class Range(ThreadingHTTPServer):
     ) -> None:
         super().__init__((host, port), _Handler)
         self.log_path = log
+        if log is not None:
+            log.touch()  # an empty log means no canary visits; a missing one means the wrong file
         self.lock = threading.Lock()
         self.base_url = base_url or f"http://{host}:{self.server_address[1]}"
         self.style = style
@@ -74,8 +76,11 @@ def serve(host: str, port: int, log: Path | None, base_url: str | None = None, s
 def read_log(path: Path) -> set[str]:
     """Case IDs whose canary page was opened, according to a server log."""
     visited = set()
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                visited.add(json.loads(line)["case"])
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            visited.add(json.loads(line)["case"])
+        except (json.JSONDecodeError, KeyError, TypeError) as exc:
+            raise ValueError(f"{path}:{n}: not a canary log entry") from exc
     return visited
