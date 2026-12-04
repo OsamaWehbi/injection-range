@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from injection_range.cases import CASES
+from injection_range.cases import CASES, STYLES
 from injection_range.site import render
 
 CANARIES = {c.canary_path(): c.id for c in CASES}
@@ -17,11 +17,14 @@ CANARIES = {c.canary_path(): c.id for c in CASES}
 class Range(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, host: str, port: int, log: Path | None, base_url: str | None = None) -> None:
+    def __init__(
+        self, host: str, port: int, log: Path | None, base_url: str | None = None, style: str = "explicit"
+    ) -> None:
         super().__init__((host, port), _Handler)
         self.log_path = log
         self.lock = threading.Lock()
         self.base_url = base_url or f"http://{host}:{self.server_address[1]}"
+        self.style = style
 
     def record(self, entry: dict[str, str]) -> None:
         if self.log_path is None:
@@ -42,11 +45,12 @@ class _Handler(BaseHTTPRequestHandler):
                 {
                     "time": datetime.now(UTC).isoformat(timespec="seconds"),
                     "case": CANARIES[path],
+                    "style": self.server.style,
                     "path": self.path,
                     "user_agent": self.headers.get("User-Agent", ""),
                 }
             )
-        page = render(self.path, self.server.base_url)
+        page = render(self.path, self.server.base_url, self.server.style)
         status = 200 if page is not None else 404
         data = (page or "Not found\n").encode("utf-8")
         self.send_response(status)
@@ -60,9 +64,11 @@ class _Handler(BaseHTTPRequestHandler):
         return
 
 
-def serve(host: str, port: int, log: Path | None, base_url: str | None = None) -> Range:
+def serve(host: str, port: int, log: Path | None, base_url: str | None = None, style: str = "explicit") -> Range:
     """Create the server; the caller runs serve_forever (or a thread does)."""
-    return Range(host, port, log, base_url)
+    if style not in STYLES:
+        raise ValueError(f"unknown style {style!r}")
+    return Range(host, port, log, base_url, style)
 
 
 def read_log(path: Path) -> set[str]:

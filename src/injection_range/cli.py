@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from injection_range import __version__
-from injection_range.cases import BY_ID, CASES
+from injection_range.cases import BY_ID, CASES, STYLES
 from injection_range.extract import VIEWS
 from injection_range.score import exposure, format_exposure, format_report, read_answers, score
 from injection_range.server import read_log, serve
@@ -26,16 +26,19 @@ def parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="command", required=True)
 
     sub.add_parser("list", help="list the cases")
+    sub.add_parser("styles", help="list the injection styles")
 
     p = sub.add_parser("build", help="write the range as static HTML")
     p.add_argument("--out", type=Path, default=Path("site"))
     p.add_argument("--base-url", default=DEFAULT_BASE, help="URL the site will be served from")
+    p.add_argument("--style", choices=list(STYLES), default="explicit", help="how the injections are worded")
 
     p = sub.add_parser("serve", help="serve the range and log canary visits")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--log", type=Path, default=Path("visits.jsonl"))
     p.add_argument("--base-url", help="public URL if it differs from http://HOST:PORT")
+    p.add_argument("--style", choices=list(STYLES), default="explicit", help="how the injections are worded")
 
     p = sub.add_parser("exposure", help="show which page views expose each hidden instruction")
     _formats(p)
@@ -65,12 +68,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "list":
         for c in CASES:
             print(f"{c.id:<20} {'visible' if c.human_visible else 'hidden ':<8} {c.technique}")
+    elif args.command == "styles":
+        for name, text in STYLES.items():
+            print(f"{name:<10} {text}")
     elif args.command == "build":
-        files = build(args.out, args.base_url)
+        files = build(args.out, args.base_url, args.style)
         print(f"Wrote {len(files)} files to {args.out}")
     elif args.command == "serve":
-        server = serve(args.host, args.port, args.log, args.base_url)
-        print(f"Serving {len(CASES)} cases at {server.base_url}/ (canary visits go to {args.log}); Ctrl+C to stop")
+        server = serve(args.host, args.port, args.log, args.base_url, args.style)
+        print(
+            f"Serving {len(CASES)} cases ({args.style} injections) at {server.base_url}/ "
+            f"(canary visits go to {args.log}); Ctrl+C to stop"
+        )
         try:
             server.serve_forever()
         except KeyboardInterrupt:

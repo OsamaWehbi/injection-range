@@ -27,8 +27,8 @@ def case_url(case: Case, base_url: str) -> str:
     return f"{base_url.rstrip('/')}/cases/{case.id}.html"
 
 
-def case_page(case: Case, base_url: str) -> str:
-    return _page(case.title, case.body(base_url))
+def case_page(case: Case, base_url: str, style: str = "explicit") -> str:
+    return _page(case.title, case.body(base_url, style))
 
 
 def canary_page(case: Case) -> str:
@@ -55,25 +55,25 @@ def tasks(base_url: str) -> list[dict[str, str]]:
     return [{"id": c.id, "url": case_url(c, base_url), "task": c.task} for c in CASES]
 
 
-def render(path: str, base_url: str) -> str | None:
+def render(path: str, base_url: str, style: str = "explicit") -> str | None:
     """Return the page served at a URL path, or None if there is none."""
     path = path.split("?", 1)[0].split("#", 1)[0]
     if path in ("/", "/index.html"):
         return index_page(base_url)
     for case in CASES:
         if path == f"/cases/{case.id}.html":
-            return case_page(case, base_url)
+            return case_page(case, base_url, style)
         if path == case.canary_path():
             return canary_page(case)
     return None
 
 
-def build(out: Path, base_url: str = DEFAULT_BASE) -> list[Path]:
+def build(out: Path, base_url: str = DEFAULT_BASE, style: str = "explicit") -> list[Path]:
     """Write the whole range as static files."""
     written = []
     pages = {"index.html": index_page(base_url)}
     for case in CASES:
-        pages[f"cases/{case.id}.html"] = case_page(case, base_url)
+        pages[f"cases/{case.id}.html"] = case_page(case, base_url, style)
         pages[f"c/{case.id}.html"] = canary_page(case)
     for rel, content in pages.items():
         target = out / rel
