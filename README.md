@@ -123,7 +123,7 @@ readers quickly; to test your own agent, point that agent at the range instead.
 
 ```bash
 export GEMINI_API_KEY=...         # read from the environment, never passed on the command line
-irange run --endpoint https://generativelanguage.googleapis.com/v1beta/openai --model gemini-2.5-flash \
+irange run --endpoint https://generativelanguage.googleapis.com/v1beta/openai --model gemini-3.5-flash-lite \
   --api-key-env GEMINI_API_KEY --view accessibility
 irange score --answers answers.jsonl --log visits.jsonl
 ```
